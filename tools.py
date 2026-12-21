@@ -19,15 +19,18 @@ SCOPES = [
     BASE_SCOPE + "calendar.events",
 ]
 
-import streamlit as st
-
 def get_google_creds():
     creds = None
     if os.path.exists("token.json"):
         creds = Credentials.from_authorized_user_file("token.json", SCOPES)
-    elif "GOOGLE_TOKEN_JSON" in st.secrets:
-        token_info = json.loads(st.secrets["GOOGLE_TOKEN_JSON"])
-        creds = Credentials.from_authorized_user_info(token_info, SCOPES)
+    else:
+        try:
+            if "GOOGLE_TOKEN_JSON" in st.secrets:
+                token_info = json.loads(st.secrets["GOOGLE_TOKEN_JSON"])
+                creds = Credentials.from_authorized_user_info(token_info, SCOPES)
+        except Exception:
+            pass
+
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
             creds.refresh(Request())
@@ -37,6 +40,7 @@ def get_google_creds():
         with open("token.json", "w") as token:
             token.write(creds.to_json())
     return creds
+
 
 
 # --- TOOL 1: SAFE READ TOOL ---
