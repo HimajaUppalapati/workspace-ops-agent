@@ -2,6 +2,7 @@ import os
 import json
 import base64
 from email.message import EmailMessage
+import streamlit as st
 from pydantic import BaseModel, Field, EmailStr
 from langchain_core.tools import tool
 from google.oauth2.credentials import Credentials
@@ -24,22 +25,32 @@ def get_google_creds():
     if os.path.exists("token.json"):
         creds = Credentials.from_authorized_user_file("token.json", SCOPES)
     else:
+        token_json_str = None
         try:
             if "GOOGLE_TOKEN_JSON" in st.secrets:
-                token_info = json.loads(st.secrets["GOOGLE_TOKEN_JSON"])
-                creds = Credentials.from_authorized_user_info(token_info, SCOPES)
+                token_json_str = st.secrets["GOOGLE_TOKEN_JSON"]
         except Exception:
             pass
+
+        if token_json_str:
+            token_info = json.loads(token_json_str) if isinstance(token_json_str, str) else dict(token_json_str)
+            creds = Credentials.from_authorized_user_info(token_info, SCOPES)
 
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
             creds.refresh(Request())
-        else:
+        elif os.path.exists("credentials.json"):
             flow = InstalledAppFlow.from_client_secrets_file("credentials.json", SCOPES)
             creds = flow.run_local_server(port=0)
-        with open("token.json", "w") as token:
-            token.write(creds.to_json())
+        else:
+            raise RuntimeError("Missing GOOGLE_TOKEN_JSON in Streamlit Secrets (and no local credentials.json found).")
+
+        if os.path.exists("credentials.json"):
+            with open("token.json", "w") as token:
+                token.write(creds.to_json())
+
     return creds
+
 
 
 
